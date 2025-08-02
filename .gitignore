@@ -1,2 +1,7 @@
 gator
+.vscode/
+connect.txt
+reset.sh
+go.sum
+internal/database
 
