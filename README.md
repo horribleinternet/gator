@@ -5,14 +5,14 @@ Gator is blog aggregator that allows you to print RSS feeds to your console for 
 and only requires installing Go and PostgreSQL because that's convenient.
 
 ## Installing Go
-Go can be installed through webinstall at [Link](https://webinstall.dev/golang/) on a Unix-like system
+Go can be installed through [webinstall](https://webinstall.dev/golang/) on a Unix-like system
 as long as it is Linux, MacOS, or that stupid Ubuntu thing for Windows.
 
 ## Installing PostgreSQL
 You have to install a whole database system just to look at RSS on the command line. If you are
 that much of a masochist, you can install PostgreSQL on a Unix-like operating as long as it is
 Linux, MacOS, or that stupid Ubuntu thing for Windows. Use `brew` on MacOS and `apt install`
-on an actual Unix-like system, as long as it is, what, Debian distributions that have apt? I
+on an actual Unix-like system, as long as it is, what, Debian-based distributions that have apt? I
 forget.
 
 ## Running Postgres
@@ -44,7 +44,7 @@ The db_url value should be the connect string to your PostgreSQL database and cu
 is blank.
 
 ## Usage
-You can run it with `./gator agg' _interval_ to run it in the background in one terminal and pass
+You can run it with `./gator agg` _interval_ to run it in the background in one terminal and pass
 various command to it to add users and feeds and browse those feed from another terminal. This is
 covered in the man page. What, you didn't get the man page? Well, certainly you can ask online
 about it. As noted above, that always works.
