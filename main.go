@@ -9,6 +9,7 @@ import (
 	"gator/internal/rss"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,6 +43,18 @@ func (c *commands) register(name string, f func(*state, command) error) {
 	c.list[name] = f
 }
 
+func parseTS(ts string) (time.Time, error) {
+	return time.Parse("Mon, 02 Jan 2006 15:04:05 -0700", ts)
+}
+
+func makeNS(s string) sql.NullString {
+	return sql.NullString{String: s, Valid: true}
+}
+
+func makeNTS(t time.Time) sql.NullTime {
+	return sql.NullTime{Time: t, Valid: true}
+}
+
 func scrapeFeeds(s *state) error {
 	next, err := s.db.GetNextFeedToFetch(context.Background())
 	if err != nil {
@@ -54,13 +67,23 @@ func scrapeFeeds(s *state) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s:\n", feed.Channel.Title)
+	//fmt.Printf("%s:\n", feed.Channel.Title)
 	for _, item := range feed.Channel.Item {
 		if len(strings.TrimSpace(item.Title)) == 0 {
 			continue
 		}
-		fmt.Printf("*  %s\n", item.Title)
+		ts, err := parseTS(item.PubDate)
+		if err != nil {
+			fmt.Printf("Got invalid publish time for feed %s", feed.Channel.Title)
+			continue
+		}
+		_, err = s.db.CreatePost(context.Background(), database.CreatePostParams{ID: uuid.New(), CreatedAt: time.Now(), Title: makeNS(item.Title),
+			Url: item.Link, Description: makeNS(item.Description), PublishedAt: makeNTS(ts), FeedID: next.ID})
+		if err != nil {
+			fmt.Printf("error storing post: %v\n", err)
+		}
 	}
+
 	return nil
 }
 
@@ -226,6 +249,26 @@ func handleUnfollow(s *state, cmd command, userid uuid.UUID) error {
 	return s.db.DeleteFeedFollow(context.Background(), params)
 }
 
+func handleBrowse(s *state, cmd command, userid uuid.UUID) error {
+	limit := 2
+	if len(cmd.args) > 0 {
+		if lim, _ := strconv.Atoi(cmd.args[0]); lim > 0 {
+			limit = lim
+		}
+	}
+	posts, err := s.db.GetPostsForUser(context.Background(), database.GetPostsForUserParams{UserID: userid, Limit: int32(limit)})
+	if err != nil {
+		return err
+	}
+	for _, post := range posts {
+		fmt.Printf("%s:\n", post.Title.String)
+		fmt.Println(post.Description.String)
+		fmt.Println(post.Url)
+		fmt.Println()
+	}
+	return nil
+}
+
 func main() {
 	configSet, err := config.Read()
 	if err != nil {
@@ -244,6 +287,7 @@ func main() {
 	cmds.register("follow", middlewareLoggedIn(handleFollow))
 	cmds.register("following", middlewareLoggedIn(handleFollowing))
 	cmds.register("unfollow", middlewareLoggedIn(handleUnfollow))
+	cmds.register("browse", middlewareLoggedIn(handleBrowse))
 	cmds.register("resetfeeds", handlerResetFeeds)
 	db, err := sql.Open("postgres", cstate.config.DBURL)
 	if err != nil {
