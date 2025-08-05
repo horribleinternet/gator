@@ -9,6 +9,7 @@ import (
 	"gator/internal/rss"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -55,6 +56,9 @@ func scrapeFeeds(s *state) error {
 	}
 	fmt.Printf("%s:\n", feed.Channel.Title)
 	for _, item := range feed.Channel.Item {
+		if len(strings.TrimSpace(item.Title)) == 0 {
+			continue
+		}
 		fmt.Printf("*  %s\n", item.Title)
 	}
 	return nil
@@ -140,7 +144,7 @@ func handlerAgg(s *state, cmd command) error {
 	}
 	fmt.Printf("Collecting feeds every %v\n", timeBetweenRequests)
 	ticker := time.NewTicker(timeBetweenRequests)
-	for ; err != nil; <-ticker.C {
+	for ; err == nil; <-ticker.C {
 		err = scrapeFeeds(s)
 	}
 	return err
