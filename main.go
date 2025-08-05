@@ -80,7 +80,9 @@ func scrapeFeeds(s *state) error {
 		_, err = s.db.CreatePost(context.Background(), database.CreatePostParams{ID: uuid.New(), CreatedAt: time.Now(), Title: makeNS(item.Title),
 			Url: item.Link, Description: makeNS(item.Description), PublishedAt: makeNTS(ts), FeedID: next.ID})
 		if err != nil {
-			fmt.Printf("error storing post: %v\n", err)
+			if !strings.Contains(err.Error(), "duplicate key value violates unique constraint") {
+				fmt.Printf("error storing post: %v\n", err)
+			}
 		}
 	}
 
