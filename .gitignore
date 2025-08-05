@@ -3,5 +3,4 @@ gator
 connect.txt
 reset.sh
 go.sum
-internal/database
 
