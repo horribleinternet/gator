@@ -41,6 +41,25 @@ func (c *commands) register(name string, f func(*state, command) error) {
 	c.list[name] = f
 }
 
+func scrapeFeeds(s *state) error {
+	next, err := s.db.GetNextFeedToFetch(context.Background())
+	if err != nil {
+		return err
+	}
+	if err = s.db.MarkFeedFetched(context.Background(), database.MarkFeedFetchedParams{UpdatedAt: time.Now(), ID: next.ID}); err != nil {
+		return err
+	}
+	feed, err := rss.FetchFeed(context.Background(), next.Url)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s:\n", feed.Channel.Title)
+	for _, item := range feed.Channel.Item {
+		fmt.Printf("*  %s\n", item.Title)
+	}
+	return nil
+}
+
 func middlewareLoggedIn(handler func(s *state, cmd command, userid uuid.UUID) error) func(*state, command) error {
 	return func(s *state, cmd command) error {
 		userid, err := s.db.GetUserID(context.Background(), s.config.CurrentUserName)
@@ -109,12 +128,22 @@ func handlerUsers(s *state, cmd command) error {
 }
 
 func handlerAgg(s *state, cmd command) error {
-	feed, err := rss.FetchFeed(context.Background(), "https://www.wagslane.dev/index.xml")
+	if len(cmd.args) == 0 {
+		return fmt.Errorf("%s requires an interval to fetch", cmd.name)
+	}
+	timeBetweenRequests, err := time.ParseDuration(cmd.args[0])
 	if err != nil {
 		return err
 	}
-	fmt.Println(feed)
-	return nil
+	if timeBetweenRequests == 0 {
+		return fmt.Errorf("%s cannot have 0 time between requests", cmd.name)
+	}
+	fmt.Printf("Collecting feeds every %v\n", timeBetweenRequests)
+	ticker := time.NewTicker(timeBetweenRequests)
+	for ; err != nil; <-ticker.C {
+		err = scrapeFeeds(s)
+	}
+	return err
 }
 
 func handlerAddFeed(s *state, cmd command, userid uuid.UUID) error {
